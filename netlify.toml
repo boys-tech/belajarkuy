@@ -2,6 +2,12 @@
   command = "bun run build"
   publish = "dist"
 
+[build.environment]
+  # The Firebase Web API key is a public identifier that must ship in the browser
+  # bundle (access is enforced by Firestore rules and authorized domains), so it is
+  # excluded from Netlify's secret scanning.
+  SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE_API_KEY"
+
 # The API (/api/*) and community WebSocket (/ws/*) run on the Netlify Server
 # defined in netlify/server/index.ts. No SPA catch-all rewrite is needed because
 # the app does not use path-based routing, and one would swallow API requests.

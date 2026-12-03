@@ -1,11 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import projectConfig from '../../firebase-applet-config.json';
+
+// The Web API key and Firestore database ID are supplied at build time through
+// Netlify environment variables so they can be changed without editing code.
+const firebaseConfig = {
+  ...projectConfig,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string,
+};
+const firestoreDatabaseId =
+  (import.meta.env.VITE_FIREBASE_DATABASE_ID as string | undefined)?.trim() || '(default)';
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 auth.languageCode = 'id';
 
