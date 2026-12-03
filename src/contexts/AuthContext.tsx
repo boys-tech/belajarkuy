@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -22,7 +24,14 @@ import {
   collection,
   addDoc,
 } from 'firebase/firestore';
-import { auth, db, googleAuthProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  auth,
+  db,
+  describeGoogleAuthError,
+  googleAuthProvider,
+  handleFirestoreError,
+  OperationType,
+} from '../lib/firebase';
 import {
   removeAdminLeaderboardEntryIfExists,
   removePublicLeaderboardEntryIfExists,
@@ -360,14 +369,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [firebaseUser]
   );
 
+  // Completes a Google sign-in that fell back to the full-page redirect flow.
+  useEffect(() => {
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          pushToast('Berhasil masuk!', 'Selamat datang di BelajarKuy.', 'success');
+        }
+      })
+      .catch((error) => {
+        pushToast('Gagal Masuk', describeGoogleAuthError(error), 'error');
+      });
+  }, [pushToast]);
+
   const loginWithGoogle = useCallback(async () => {
     try {
       await signInWithPopup(auth, googleAuthProvider);
-      pushToast('Berhasil masuk!', 'Selamat datang kembali di BelajarKuy.', 'success');
+      pushToast('Berhasil masuk!', 'Selamat datang di BelajarKuy.', 'success');
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Gagal masuk dengan Google.';
-      pushToast('Gagal Masuk', msg, 'error');
-      throw error;
+      const code = (error as { code?: string }).code;
+      // Popups blocked (common on mobile/strict browsers): continue with a full-page redirect.
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, googleAuthProvider);
+        return;
+      }
+      const message = describeGoogleAuthError(error);
+      const userCancelled =
+        code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled';
+      if (!userCancelled) {
+        pushToast('Gagal Masuk', message, 'error');
+      }
+      throw new Error(message);
     }
   }, [pushToast]);
 
